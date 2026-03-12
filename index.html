@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIGNAL — The Intelligence Layer for What's Next</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Playfair Display"', 'Georgia', 'serif'],
+            mono: ['"Space Mono"', 'monospace'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            bg: '#0a0a0a',
+            card: '#111111',
+            border: '#1e1e1e',
+            muted: '#2a2a2a',
+            dim: '#555555',
+            amber: '#F5A623',
+            'amber-dim': '#b87d19',
+            hot: '#FF3B3B',
+            'hot-dim': '#7a1a1a',
+          },
+          boxShadow: {
+            'amber-glow': '0 0 30px rgba(245,166,35,0.15), 0 4px 20px rgba(0,0,0,0.6)',
+            'card-hover': '0 8px 40px rgba(245,166,35,0.12), 0 2px 8px rgba(0,0,0,0.8)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: #0a0a0a; color: #fff; font-family: Inter, sans-serif; min-height: 100vh; overflow-x: hidden; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #0a0a0a; }
+    ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+    /* --- Pulse dot --- */
+    @keyframes pulse-ring {
+      0%   { box-shadow: 0 0 0 0 rgba(245,166,35,0.7); }
+      70%  { box-shadow: 0 0 0 8px rgba(245,166,35,0); }
+      100% { box-shadow: 0 0 0 0 rgba(245,166,35,0); }
+    }
+    .signal-dot {
+      display: inline-block; width: 8px; height: 8px;
+      background: #F5A623; border-radius: 50%;
+      animation: pulse-ring 2s ease-in-out infinite;
+      vertical-align: middle;
+    }
+
+    /* --- Score bar --- */
+    @keyframes grow-bar {
+      from { width: 0; }
+      to   { width: var(--w); }
+    }
+    .score-bar-fill {
+      height: 100%;
+      animation: grow-bar 1.4s cubic-bezier(0.16,1,0.3,1) forwards;
+      animation-delay: var(--delay, 0s);
+      width: 0;
+    }
+
+    /* --- Fade in cards --- */
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up {
+      opacity: 0;
+      animation: fade-up 0.5s ease forwards;
+      animation-delay: var(--card-delay, 0s);
+    }
+
+    /* --- Skeleton shimmer --- */
+    @keyframes shimmer {
+      0%   { background-position: -600px 0; }
+      100% { background-position: 600px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #1a1a1a 25%, #252525 50%, #1a1a1a 75%);
+      background-size: 600px 100%;
+      animation: shimmer 1.4s infinite linear;
+      border-radius: 4px;
+    }
+
+    /* --- Card hover --- */
+    .discovery-card {
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      border: 1px solid #1e1e1e;
+    }
+    .discovery-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 40px rgba(245,166,35,0.12), 0 2px 8px rgba(0,0,0,0.8);
+      border-color: rgba(245,166,35,0.25);
+    }
+
+    /* --- Hot badge pulse --- */
+    @keyframes hot-pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.6; }
+    }
+    .hot-badge { animation: hot-pulse 2s ease-in-out infinite; }
+
+    /* --- Nav link --- */
+    .nav-link { transition: color 0.15s ease; }
+    .nav-link:hover { color: #F5A623; }
+    .nav-link.active { color: #F5A623; border-bottom: 1px solid #F5A623; }
+
+    /* --- Button --- */
+    .btn-primary {
+      background: #F5A623; color: #000; font-weight: 600;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover { background: #ffb93e; transform: scale(1.02); }
+    .btn-ghost {
+      border: 1px solid #2a2a2a; color: #aaa;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-ghost:hover { border-color: #F5A623; color: #F5A623; }
+
+    /* --- Modal backdrop --- */
+    @keyframes backdrop-in {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-backdrop { animation: backdrop-in 0.2s ease forwards; }
+    .modal-box      { animation: modal-in 0.25s cubic-bezier(0.16,1,0.3,1) forwards; }
+
+    /* --- Sparkline --- */
+    .sparkline-path { stroke-dasharray: 400; stroke-dashoffset: 400; animation: draw-line 1.2s ease forwards; }
+    @keyframes draw-line { to { stroke-dashoffset: 0; } }
+
+    /* --- Counter ticker --- */
+    @keyframes count-up { from { opacity: 0; } to { opacity: 1; } }
+    .counter { animation: count-up 1s ease forwards; }
+
+    /* --- Tag --- */
+    .tag {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      padding: 2px 7px; border-radius: 3px;
+      background: #1a1a1a; color: #666; border: 1px solid #2a2a2a;
+      white-space: nowrap;
+    }
+
+    /* filter pill */
+    .filter-pill {
+      font-family: 'Space Mono', monospace; font-size: 11px;
+      padding: 4px 12px; border-radius: 2px; cursor: pointer;
+      border: 1px solid #2a2a2a; color: #666;
+      transition: all 0.15s ease; white-space: nowrap;
+      background: transparent;
+    }
+    .filter-pill:hover { border-color: #F5A623; color: #F5A623; }
+    .filter-pill.active { border-color: #F5A623; color: #000; background: #F5A623; }
+
+    /* submit input */
+    .form-input {
+      background: #111; border: 1px solid #2a2a2a; color: #fff;
+      border-radius: 4px; padding: 10px 14px; font-size: 14px;
+      width: 100%; outline: none; font-family: Inter, sans-serif;
+      transition: border-color 0.15s ease;
+    }
+    .form-input:focus { border-color: #F5A623; }
+    .form-input::placeholder { color: #444; }
+    .form-select {
+      background: #111; border: 1px solid #2a2a2a; color: #fff;
+      border-radius: 4px; padding: 10px 14px; font-size: 14px;
+      width: 100%; outline: none; font-family: Inter, sans-serif;
+      transition: border-color 0.15s ease; appearance: none; cursor: pointer;
+    }
+    .form-select:focus { border-color: #F5A623; }
+
+    /* pricing card */
+    .pricing-card {
+      border: 1px solid #1e1e1e; border-radius: 6px; padding: 28px 24px;
+      background: #0f0f0f; transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .pricing-card:hover { border-color: rgba(245,166,35,0.4); transform: translateY(-2px); }
+    .pricing-card.featured { border-color: #F5A623; }
+
+    /* chart tooltip */
+    .chart-tooltip {
+      background: #1a1a1a; border: 1px solid #2a2a2a;
+      padding: 6px 10px; border-radius: 4px; font-size: 11px;
+      font-family: 'Space Mono', monospace; pointer-events: none;
+      position: absolute; white-space: nowrap;
+    }
+
+    /* Keyboard hint */
+    .kbd {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      border: 1px solid #333; padding: 1px 5px; border-radius: 3px;
+      color: #666; background: #1a1a1a;
+    }
+
+    @media (max-width: 768px) {
+      .hide-mobile { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React 18 -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel" data-presets="react">
+  "use strict";
+  const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+  /* ═══════════════════════════ MOCK DATA ═══════════════════════════ */
+
+  const DISCOVERIES = [
+    {
+      id: 1, name: "Lumen", score: 91, hot: true,
+      category: "Hardware", stage: "Pre-launch", domain: "Consumer",
+      hook: "Ambient computing OS for spatial interfaces",
+      tags: ["#spatialcomputing", "#opensource", "#earlyaccess"],
+      why: "Spatial computing is entering its pre-iPhone moment. Lumen abstracts hardware complexity into a unified ambient layer, enabling developers to build once for any spatial surface — glasses, walls, vehicles. The team shipped 3 spatial OSes at Apple and Magic Leap.",
+      github: "2.1k", launched: 12, teamSize: 8, founderScore: 94,
+      sparkline: [40,45,42,55,60,72,81,88,91],
+      radarTimeline: "Breakthrough likely in 6–18 months",
+    },
+    {
+      id: 2, name: "Rootkit.dev", score: 87, hot: true,
+      category: "Dev Tool", stage: "Just launched", domain: "B2B",
+      hook: "AI pen-testing co-pilot that thinks like a red team",
+      tags: ["#security", "#agentic", "#b2b"],
+      why: "Security teams are drowning in alerts but starved for offensive insight. Rootkit.dev deploys autonomous agents that simulate sophisticated attack chains — then generates remediation playbooks in plain English. Already in private beta with 3 Fortune 500 security teams.",
+      github: "4.8k", launched: 34, teamSize: 6, founderScore: 89,
+      sparkline: [30,38,45,52,60,68,75,83,87],
+      radarTimeline: "Likely acquisition target within 12 months",
+    },
+    {
+      id: 3, name: "Cartographer", score: 83, hot: false,
+      category: "AI Infra", stage: "Pre-launch", domain: "B2B",
+      hook: "Autonomous neural-SLAM mapping engine for next-gen robotics",
+      tags: ["#robotics", "#zerotraction", "#deeptech"],
+      why: "Every robot deployment starts with the same unsolved problem: mapping unknown environments in real-time. Cartographer's neural-SLAM engine generates centimeter-accurate maps 40× faster than LiDAR baselines using only consumer RGB cameras.",
+      github: "1.3k", launched: 21, teamSize: 5, founderScore: 91,
+      sparkline: [50,55,58,62,65,70,75,80,83],
+      radarTimeline: "Category-defining in 18–24 months",
+    },
+    {
+      id: 4, name: "Pulsar DB", score: 79, hot: false,
+      category: "Dev Tool", stage: "Growing", domain: "Dev Tool",
+      hook: "Edge-first database with zero-config conflict-free replication",
+      tags: ["#database", "#edge", "#opensource"],
+      why: "The edge computing wave has no database primitive to match it. Pulsar DB embeds directly into edge runtimes with automatic CRDT-based replication and a familiar SQL interface. 10ms p99 latency across 50 global nodes out of the box.",
+      github: "6.2k", launched: 58, teamSize: 4, founderScore: 78,
+      sparkline: [35,42,50,55,60,65,68,75,79],
+      radarTimeline: "Production-ready in 3–6 months",
+    },
+    {
+      id: 5, name: "Nomad Protocol", score: 76, hot: false,
+      category: "Protocol", stage: "Just launched", domain: "Protocol",
+      hook: "Decentralized identity infrastructure for the agentic web",
+      tags: ["#identity", "#agents", "#web3"],
+      why: "As AI agents proliferate, there's no standard for agent-to-agent trust. Nomad Protocol creates cryptographic identity primitives that let agents verify each other's capabilities and permissions — the TCP/IP layer for the agentic web.",
+      github: "892", launched: 44, teamSize: 7, founderScore: 82,
+      sparkline: [20,28,35,42,50,58,65,71,76],
+      radarTimeline: "Standards-body adoption in 12–24 months",
+    },
+    {
+      id: 6, name: "Fenix", score: 74, hot: false,
+      category: "Dev Tool", stage: "Growing", domain: "Dev Tool",
+      hook: "Open-source collaborative PCB design — Figma for hardware",
+      tags: ["#hardware", "#opensource", "#earlyaccess"],
+      why: "Hardware design tools haven't meaningfully evolved since 1990. Fenix brings browser-based, collaborative PCB and schematic design with modern UX, git-native version control, and an AI assistant that catches design rule violations before fabrication.",
+      github: "3.4k", launched: 67, teamSize: 3, founderScore: 76,
+      sparkline: [30,38,42,48,55,60,65,70,74],
+      radarTimeline: "Series A likely in 6–12 months",
+    },
+    {
+      id: 7, name: "Syndicate", score: 71, hot: false,
+      category: "Consumer", stage: "Growing", domain: "B2B",
+      hook: "The async-first company OS — cut sync meetings by 60%",
+      tags: ["#productivity", "#async", "#b2b"],
+      why: "Notion + Slack + Linear still impose a real-time coordination tax. Syndicate reimagines company operations as asynchronous decision trees — every project, meeting, and decision has a structured async alternative. Pilot companies report 60% fewer synchronous meetings.",
+      github: "N/A", launched: 89, teamSize: 11, founderScore: 73,
+      sparkline: [45,48,50,55,58,62,65,68,71],
+      radarTimeline: "Mass adoption inflection in 12–18 months",
+    },
+    {
+      id: 8, name: "Bloom", score: 68, hot: false,
+      category: "AI Infra", stage: "Growing", domain: "Consumer",
+      hook: "ML-powered biodiversity tracking SDK for field researchers",
+      tags: ["#climate", "#ml", "#opensource"],
+      why: "Biodiversity data collection costs $2B/year globally, mostly manual field surveys. Bloom's edge ML models run on standard smartphones to identify species, track populations, and sync to a global ledger — enabling citizen scientists and researchers alike.",
+      github: "1.7k", launched: 102, teamSize: 6, founderScore: 69,
+      sparkline: [30,35,40,48,52,56,60,64,68],
+      radarTimeline: "Government contract potential in 6–18 months",
+    },
+  ];
+
+  const SCORE_FACTORS = [
+    { label: "Web Traction Velocity",    weight: 30, color: "#F5A623",
+      desc: "Measures growth rate of web traffic, media mentions, and search interest over 30/90-day rolling windows. Spike detection flags viral moments." },
+    { label: "Problem Novelty",          weight: 25, color: "#a78bfa",
+      desc: "Patent landscape analysis, academic paper citation velocity, and whitespace mapping against existing solution categories. Higher novelty = higher ceiling." },
+    { label: "Team Credibility",         weight: 20, color: "#60a5fa",
+      desc: "Prior exits, domain expertise depth, institutional backing, and execution track record scored against a database of 40,000+ founder profiles." },
+    { label: "Community Momentum",       weight: 15, color: "#34d399",
+      desc: "GitHub star velocity, Discord/Slack growth rate, Reddit/HN mention sentiment, and developer NPS survey data from our network of 50k+ testers." },
+    { label: "Patent & Research Signal", weight: 10, color: "#f472b6",
+      desc: "Filing velocity, academic citations in adjacent fields, and proximity to breakthrough research clusters at top universities and national labs." },
+  ];
+
+  const CHART_DATA = [
+    { label: "W1", Lumen: 72, Rootkit: 68, Cartographer: 58 },
+    { label: "W2", Lumen: 78, Rootkit: 72, Cartographer: 63 },
+    { label: "W3", Lumen: 81, Rootkit: 76, Cartographer: 68 },
+    { label: "W4", Lumen: 85, Rootkit: 80, Cartographer: 72 },
+    { label: "W5", Lumen: 88, Rootkit: 83, Cartographer: 77 },
+    { label: "W6", Lumen: 91, Rootkit: 87, Cartographer: 83 },
+  ];
+
+  const CAT_COLORS = {
+    "Dev Tool":  "#60a5fa",
+    "AI Infra":  "#a78bfa",
+    "Consumer":  "#34d399",
+    "Hardware":  "#F5A623",
+    "Protocol":  "#f472b6",
+  };
+  const STAGE_COLORS = {
+    "Pre-launch":   "#F5A623",
+    "Just launched":"#34d399",
+    "Growing":      "#60a5fa",
+  };
+
+  const SIGNAL_LINES = [
+    { name: "Lumen",        color: "#F5A623" },
+    { name: "Rootkit",      color: "#60a5fa" },
+    { name: "Cartographer", color: "#a78bfa" },
+  ];
+
+  /* ═══════════════════════════ SMALL HELPERS ═══════════════════════════ */
+
+  function ScoreColor(s) {
+    if (s >= 85) return "#FF3B3B";
+    if (s >= 75) return "#F5A623";
+    if (s >= 65) return "#34d399";
+    return "#60a5fa";
+  }
+
+  /* Inline mini sparkline */
+  function Sparkline({ data, color = "#F5A623", width = 60, height = 24 }) {
+    const min = Math.min(...data), max = Math.max(...data);
+    const range = max - min || 1;
+    const pts = data.map((v, i) => {
+      const x = (i / (data.length - 1)) * width;
+      const y = height - ((v - min) / range) * (height - 4) - 2;
+      return `${x},${y}`;
+    }).join(" ");
+    return (
+      <svg width={width} height={height} style={{ overflow: "visible" }}>
+        <polyline
+          points={pts}
+          fill="none"
+          stroke={color}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="sparkline-path"
+        />
+      </svg>
+    );
+  }
+
+  /* ═══════════════════════════ SCORE MODAL ═══════════════════════════ */
+
+  function ScoreModal({ item, onClose }) {
+    useEffect(() => {
+      const handler = (e) => { if (e.key === "Escape") onClose(); };
+      document.addEventListener("keydown", handler);
+      return () => document.removeEventListener("keydown", handler);
+    }, [onClose]);
+
+    return (
+      <div
+        className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+        style={{ background: "rgba(0,0,0,0.85)" }}
+        onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      >
+        <div className="modal-box w-full max-w-lg rounded-lg border" style={{ background: "#0f0f0f", borderColor: "#2a2a2a" }}>
+          {/* Header */}
+          <div className="flex items-start justify-between p-6 border-b" style={{ borderColor: "#1e1e1e" }}>
+            <div>
+              <div className="flex items-center gap-3 mb-1">
+                <span className="font-mono text-xs" style={{ color: "#555" }}>SIGNAL SCORE</span>
+                <span className="font-mono font-bold text-2xl" style={{ color: ScoreColor(item.score) }}>{item.score}</span>
+              </div>
+              <h3 className="font-display text-xl font-bold">{item.name}</h3>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-sm font-mono"
+              style={{ color: "#555" }}
+            >✕</button>
+          </div>
+
+          {/* Score bar */}
+          <div className="px-6 pt-5 pb-2">
+            <div className="h-2 rounded-full overflow-hidden" style={{ background: "#1a1a1a" }}>
+              <div
+                className="score-bar-fill rounded-full"
+                style={{ "--w": `${item.score}%`, background: ScoreColor(item.score), "--delay": "0.1s" }}
+              />
+            </div>
+          </div>
+
+          {/* Algorithm */}
+          <div className="px-6 pb-2">
+            <p className="text-xs font-mono mb-4" style={{ color: "#444" }}>PROPRIETARY ALGORITHM · v2.4 · UPDATED DAILY</p>
+            <div className="space-y-4">
+              {SCORE_FACTORS.map((f, i) => (
+                <div key={f.label}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold" style={{ color: "#ccc" }}>{f.label}</span>
+                    <span className="font-mono text-xs font-bold" style={{ color: f.color }}>{f.weight}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "#1a1a1a" }}>
+                    <div
+                      className="score-bar-fill rounded-full"
+                      style={{
+                        "--w": `${(item.score / 100) * f.weight * (100/30)}%`,
+                        background: f.color,
+                        "--delay": `${0.2 + i * 0.1}s`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs leading-relaxed" style={{ color: "#555" }}>{f.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="px-6 py-4 mt-2 border-t flex items-center justify-between" style={{ borderColor: "#1e1e1e" }}>
+            <span className="text-xs font-mono" style={{ color: "#444" }}>
+              Last recalculated: 4 hours ago
+            </span>
+            <button
+              onClick={onClose}
+              className="btn-primary text-xs font-mono px-4 py-2 rounded"
+            >Close</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ DISCOVERY CARD ═══════════════════════════ */
+
+  function DiscoveryCard({ item, index, onScoreClick, onRadarAdd, inRadar }) {
+    const delay = `${index * 0.07}s`;
+    const catColor = CAT_COLORS[item.category] || "#888";
+    const stageColor = STAGE_COLORS[item.stage] || "#888";
+    const sc = ScoreColor(item.score);
+
+    return (
+      <div
+        className="discovery-card fade-up rounded-lg p-5 cursor-default"
+        style={{ background: "#0f0f0f", "--card-delay": delay }}
+      >
+        {/* Top row */}
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="text-xs font-mono font-bold px-2 py-0.5 rounded"
+              style={{ color: catColor, background: catColor + "18", border: `1px solid ${catColor}33` }}
+            >{item.category}</span>
+            <span
+              className="text-xs font-mono px-2 py-0.5 rounded"
+              style={{ color: stageColor, background: stageColor + "12", border: `1px solid ${stageColor}28` }}
+            >{item.stage}</span>
+            {item.hot && (
+              <span className="hot-badge text-xs font-mono font-bold px-2 py-0.5 rounded"
+                style={{ color: "#FF3B3B", background: "#FF3B3B18", border: "1px solid #FF3B3B33" }}>
+                🔴 HOT
+              </span>
+            )}
+          </div>
+          {/* Score chip */}
+          <button
+            onClick={() => onScoreClick(item)}
+            className="flex-shrink-0 flex flex-col items-center rounded px-2 py-1 group"
+            style={{ border: `1px solid ${sc}44`, background: sc + "0f" }}
+            title="Click to see score breakdown"
+          >
+            <span className="font-mono font-bold text-base leading-none" style={{ color: sc }}>{item.score}</span>
+            <span className="font-mono text-xs leading-none mt-0.5" style={{ color: sc + "88" }}>SIG</span>
+          </button>
+        </div>
+
+        {/* Score bar */}
+        <div className="h-1 rounded-full overflow-hidden mb-4" style={{ background: "#1a1a1a" }}>
+          <div
+            className="score-bar-fill rounded-full"
+            style={{ "--w": `${item.score}%`, background: sc, "--delay": `${0.3 + index * 0.07}s` }}
+          />
+        </div>
+
+        {/* Title + hook */}
+        <h2 className="font-display font-bold text-xl mb-1 leading-tight">{item.name}</h2>
+        <p className="text-sm mb-3 leading-snug" style={{ color: "#aaa" }}>{item.hook}</p>
+
+        {/* Tags */}
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {item.tags.map(t => <span key={t} className="tag">{t}</span>)}
+        </div>
+
+        {/* Why it matters */}
+        <div className="mb-4 p-3 rounded" style={{ background: "#0a0a0a", border: "1px solid #1a1a1a" }}>
+          <p className="text-xs font-mono font-bold mb-1.5" style={{ color: "#F5A623" }}>WHY IT MATTERS</p>
+          <p className="text-sm leading-relaxed" style={{ color: "#999" }}>{item.why}</p>
+        </div>
+
+        {/* Traction indicators */}
+        <div className="grid grid-cols-4 gap-2 mb-4">
+          {[
+            { label: "GitHub ⭐", value: item.github },
+            { label: "Launched",  value: `${item.launched}d ago` },
+            { label: "Team",      value: `${item.teamSize} ppl` },
+            { label: "Founder ✦", value: item.founderScore },
+          ].map(s => (
+            <div key={s.label} className="text-center p-2 rounded" style={{ background: "#111", border: "1px solid #1e1e1e" }}>
+              <div className="font-mono font-bold text-sm" style={{ color: "#fff" }}>{s.value}</div>
+              <div className="font-mono text-xs mt-0.5" style={{ color: "#555" }}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Sparkline */}
+        <div className="flex items-center gap-2 mb-4">
+          <span className="font-mono text-xs" style={{ color: "#444" }}>6w trend</span>
+          <Sparkline data={item.sparkline} color={sc} />
+          <span className="font-mono text-xs" style={{ color: sc }}>↑{item.score - item.sparkline[0]}</span>
+        </div>
+
+        {/* CTA row */}
+        <div className="flex gap-2 flex-wrap">
+          <button
+            className="btn-primary text-xs font-mono px-3 py-1.5 rounded"
+            onClick={() => alert(`Opening ${item.name} deep-dive...`)}
+          >Explore</button>
+          <button
+            className={`btn-ghost text-xs font-mono px-3 py-1.5 rounded ${inRadar ? "opacity-50 cursor-default" : ""}`}
+            onClick={() => !inRadar && onRadarAdd(item)}
+          >{inRadar ? "✓ In Radar" : "Add to Radar"}</button>
+          <button
+            className="btn-ghost text-xs font-mono px-3 py-1.5 rounded"
+            onClick={() => alert(`Requesting early access to ${item.name}...`)}
+          >Get Early Access</button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ SKELETON CARD ═══════════════════════════ */
+
+  function SkeletonCard() {
+    return (
+      <div className="rounded-lg p-5" style={{ background: "#0f0f0f", border: "1px solid #1a1a1a" }}>
+        <div className="flex justify-between mb-3">
+          <div className="skeleton h-5 w-20" />
+          <div className="skeleton h-8 w-10 rounded" />
+        </div>
+        <div className="skeleton h-1 w-full rounded-full mb-4" />
+        <div className="skeleton h-6 w-2/3 mb-2" />
+        <div className="skeleton h-4 w-full mb-1" />
+        <div className="skeleton h-4 w-4/5 mb-4" />
+        <div className="flex gap-2 mb-4">
+          {[1,2,3].map(i => <div key={i} className="skeleton h-5 w-20 rounded" />)}
+        </div>
+        <div className="skeleton h-16 w-full rounded mb-4" />
+        <div className="grid grid-cols-4 gap-2 mb-4">
+          {[1,2,3,4].map(i => <div key={i} className="skeleton h-10 rounded" />)}
+        </div>
+        <div className="flex gap-2">
+          {[1,2,3].map(i => <div key={i} className="skeleton h-7 w-20 rounded" />)}
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ FILTER BAR ═══════════════════════════ */
+
+  function FilterBar({ filters, setFilters }) {
+    const categories = ["All", "Dev Tool", "AI Infra", "Consumer", "Hardware", "Protocol"];
+    const scores     = ["All", "90+", "80–89", "70–79", "60–69"];
+    const stages     = ["All", "Pre-launch", "Just launched", "Growing"];
+    const domains    = ["All", "B2B", "Consumer", "Dev Tool", "Protocol"];
+
+    return (
+      <div className="mb-6 space-y-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-mono text-xs mr-1" style={{ color: "#444" }}>CATEGORY</span>
+          {categories.map(c => (
+            <button
+              key={c}
+              className={`filter-pill ${filters.category === c ? "active" : ""}`}
+              onClick={() => setFilters(f => ({ ...f, category: c }))}
+            >{c}</button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-mono text-xs mr-1" style={{ color: "#444" }}>SCORE</span>
+          {scores.map(s => (
+            <button
+              key={s}
+              className={`filter-pill ${filters.score === s ? "active" : ""}`}
+              onClick={() => setFilters(f => ({ ...f, score: s }))}
+            >{s}</button>
+          ))}
+          <span className="font-mono text-xs ml-4 mr-1 hide-mobile" style={{ color: "#444" }}>STAGE</span>
+          {stages.map(s => (
+            <button
+              key={s}
+              className={`filter-pill hide-mobile ${filters.stage === s ? "active" : ""}`}
+              onClick={() => setFilters(f => ({ ...f, stage: s }))}
+            >{s}</button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-mono text-xs mr-1" style={{ color: "#444" }}>DOMAIN</span>
+          {domains.map(d => (
+            <button
+              key={d}
+              className={`filter-pill ${filters.domain === d ? "active" : ""}`}
+              onClick={() => setFilters(f => ({ ...f, domain: d }))}
+            >{d}</button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ SVG CHART ═══════════════════════════ */
+
+  function SignalChart() {
+    const [tooltip, setTooltip] = useState(null);
+    const svgRef = useRef(null);
+
+    const W = 520, H = 180, padL = 36, padR = 16, padT = 16, padB = 32;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+
+    const minV = 55, maxV = 95;
+    const xStep = innerW / (CHART_DATA.length - 1);
+
+    function getPoint(rowIdx, key) {
+      const v = CHART_DATA[rowIdx][key];
+      const x = padL + rowIdx * xStep;
+      const y = padT + innerH - ((v - minV) / (maxV - minV)) * innerH;
+      return { x, y, v };
+    }
+
+    function makePath(key) {
+      return CHART_DATA.map((_, i) => {
+        const { x, y } = getPoint(i, key);
+        return `${i === 0 ? "M" : "L"}${x},${y}`;
+      }).join(" ");
+    }
+
+    function makeArea(key) {
+      const top = CHART_DATA.map((_, i) => {
+        const { x, y } = getPoint(i, key);
+        return `${i === 0 ? "M" : "L"}${x},${y}`;
+      }).join(" ");
+      const lastX = padL + (CHART_DATA.length - 1) * xStep;
+      const botY = padT + innerH;
+      return `${top} L${lastX},${botY} L${padL},${botY} Z`;
+    }
+
+    return (
+      <div className="relative select-none">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          style={{ width: "100%", height: "auto", display: "block" }}
+          onMouseMove={(e) => {
+            const rect = svgRef.current.getBoundingClientRect();
+            const scaleX = W / rect.width;
+            const mx = (e.clientX - rect.left) * scaleX - padL;
+            const idx = Math.round(mx / xStep);
+            if (idx >= 0 && idx < CHART_DATA.length) {
+              const row = CHART_DATA[idx];
+              setTooltip({ idx, row, px: e.clientX - rect.left, py: e.clientY - rect.top });
+            }
+          }}
+          onMouseLeave={() => setTooltip(null)}
+        >
+          {/* Grid lines */}
+          {[55, 65, 75, 85, 95].map(v => {
+            const y = padT + innerH - ((v - minV) / (maxV - minV)) * innerH;
+            return (
+              <g key={v}>
+                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#1e1e1e" strokeWidth="1" />
+                <text x={padL - 4} y={y + 4} fontSize="9" fill="#444" textAnchor="end" fontFamily="Space Mono, monospace">{v}</text>
+              </g>
+            );
+          })}
+
+          {/* X labels */}
+          {CHART_DATA.map((row, i) => (
+            <text key={i} x={padL + i * xStep} y={H - 6} fontSize="9" fill="#444" textAnchor="middle" fontFamily="Space Mono, monospace">{row.label}</text>
+          ))}
+
+          {/* Area fills */}
+          {SIGNAL_LINES.map(sl => (
+            <path key={sl.name + "-area"} d={makeArea(sl.name)} fill={sl.color} fillOpacity="0.04" />
+          ))}
+
+          {/* Lines */}
+          {SIGNAL_LINES.map((sl, li) => (
+            <path
+              key={sl.name}
+              d={makePath(sl.name)}
+              fill="none"
+              stroke={sl.color}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{
+                strokeDasharray: 600,
+                strokeDashoffset: 600,
+                animation: `draw-line 1.2s ease forwards`,
+                animationDelay: `${li * 0.15}s`,
+              }}
+            />
+          ))}
+
+          {/* Dots */}
+          {SIGNAL_LINES.map(sl =>
+            CHART_DATA.map((_, i) => {
+              const { x, y, v } = getPoint(i, sl.name);
+              return (
+                <circle key={sl.name + i} cx={x} cy={y} r="3" fill={sl.color} fillOpacity="0.9" stroke="#0f0f0f" strokeWidth="1.5" />
+              );
+            })
+          )}
+
+          {/* Hover line */}
+          {tooltip && (
+            <line
+              x1={padL + tooltip.idx * xStep}
+              y1={padT}
+              x2={padL + tooltip.idx * xStep}
+              y2={padT + innerH}
+              stroke="#333"
+              strokeWidth="1"
+              strokeDasharray="3,3"
+            />
+          )}
+        </svg>
+
+        {/* Tooltip */}
+        {tooltip && (
+          <div
+            className="chart-tooltip"
+            style={{ left: tooltip.px + 10, top: tooltip.py - 10 }}
+          >
+            <div className="font-bold mb-1" style={{ color: "#888" }}>{tooltip.row.label}</div>
+            {SIGNAL_LINES.map(sl => (
+              <div key={sl.name} style={{ color: sl.color }}>
+                {sl.name}: {tooltip.row[sl.name]}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Legend */}
+        <div className="flex gap-4 mt-2 px-1">
+          {SIGNAL_LINES.map(sl => (
+            <div key={sl.name} className="flex items-center gap-1.5">
+              <div className="w-3 h-0.5" style={{ background: sl.color }} />
+              <span className="font-mono text-xs" style={{ color: "#666" }}>{sl.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ RADAR VIEW ═══════════════════════════ */
+
+  function RadarView({ radar, onRemove }) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-display text-3xl font-bold mb-1">Your Radar</h1>
+          <p className="text-sm" style={{ color: "#555" }}>Tracking {radar.length} signal{radar.length !== 1 ? "s" : ""}. We'll notify you when scores shift.</p>
+        </div>
+
+        {radar.length === 0 ? (
+          <div className="text-center py-24 rounded-lg" style={{ border: "1px dashed #2a2a2a" }}>
+            <p className="font-mono text-sm mb-2" style={{ color: "#444" }}>RADAR IS EMPTY</p>
+            <p className="text-sm" style={{ color: "#555" }}>Add discoveries from the feed to start tracking them.</p>
+            <p className="text-xs mt-2 font-mono" style={{ color: "#333" }}>
+              Press <span className="kbd">S</span> on any item to save it.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Chart */}
+            <div className="mb-6 p-5 rounded-lg" style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}>
+              <div className="flex items-center justify-between mb-4">
+                <span className="font-mono text-xs font-bold" style={{ color: "#F5A623" }}>SIGNAL STRENGTH · 6-WEEK WINDOW</span>
+                <span className="font-mono text-xs" style={{ color: "#444" }}>TOP 3 PICKS</span>
+              </div>
+              <SignalChart />
+            </div>
+
+            {/* Radar items */}
+            <div className="space-y-3">
+              {radar.map((item, i) => {
+                const sc = ScoreColor(item.score);
+                return (
+                  <div
+                    key={item.id}
+                    className="discovery-card fade-up flex items-start gap-4 p-4 rounded-lg"
+                    style={{ background: "#0f0f0f", "--card-delay": `${i * 0.08}s` }}
+                  >
+                    <div className="flex-shrink-0 text-center">
+                      <div className="font-mono font-bold text-lg" style={{ color: sc }}>{item.score}</div>
+                      <div className="font-mono text-xs" style={{ color: sc + "88" }}>SIG</div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <h3 className="font-display font-bold text-base">{item.name}</h3>
+                        <span className="text-xs font-mono px-1.5 py-0.5 rounded" style={{ color: CAT_COLORS[item.category], background: CAT_COLORS[item.category] + "15" }}>{item.category}</span>
+                      </div>
+                      <p className="text-sm mb-2" style={{ color: "#777" }}>{item.hook}</p>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <span className="font-mono text-xs px-2 py-1 rounded" style={{ background: "#F5A62318", color: "#F5A623", border: "1px solid #F5A62333" }}>
+                          📡 {item.radarTimeline}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Sparkline data={item.sparkline} color={sc} width={50} height={18} />
+                          <span className="font-mono text-xs" style={{ color: sc }}>↑{item.score - item.sparkline[0]}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      className="flex-shrink-0 font-mono text-xs px-2 py-1 rounded"
+                      style={{ border: "1px solid #2a2a2a", color: "#555" }}
+                      onClick={() => onRemove(item.id)}
+                    >Remove</button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ SUBMIT VIEW ═══════════════════════════ */
+
+  function SubmitView() {
+    const [form, setForm] = useState({ name: "", url: "", oneliner: "", category: "", stage: "" });
+    const [submitted, setSubmitted] = useState(false);
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      if (!form.name || !form.oneliner) return;
+      setSubmitted(true);
+    }
+
+    if (submitted) {
+      return (
+        <div className="max-w-xl mx-auto text-center py-20">
+          <div className="text-5xl mb-4">📡</div>
+          <h2 className="font-display text-3xl font-bold mb-3">Signal received.</h2>
+          <p className="text-sm mb-6" style={{ color: "#777" }}>
+            <strong style={{ color: "#F5A623" }}>{form.name}</strong> has been submitted for review.
+            Our algorithm will score it within 24 hours.
+          </p>
+          <div className="p-4 rounded-lg mb-6 text-left" style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}>
+            <p className="font-mono text-xs mb-2" style={{ color: "#F5A623" }}>WHAT HAPPENS NEXT</p>
+            {["Algorithm scans for web traction & research signals", "Editorial team review (within 24h)", "Score calculated & listing goes live", "Early adopter notifications sent to 50k+ users"].map((s, i) => (
+              <div key={i} className="flex items-start gap-2 mb-1">
+                <span className="font-mono text-xs" style={{ color: "#555" }}>0{i+1}.</span>
+                <span className="text-sm" style={{ color: "#999" }}>{s}</span>
+              </div>
+            ))}
+          </div>
+          <button
+            className="btn-primary font-mono text-sm px-6 py-2 rounded"
+            onClick={() => { setSubmitted(false); setForm({ name:"",url:"",oneliner:"",category:"",stage:"" }); }}
+          >Submit Another</button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-display text-3xl font-bold mb-2">Submit Your Signal</h1>
+          <p className="text-sm" style={{ color: "#666" }}>Get your product in front of 50,000+ early adopters and investors tracking what's next.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
+          {/* Form */}
+          <div className="md:col-span-3">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block font-mono text-xs mb-1.5" style={{ color: "#555" }}>PRODUCT NAME *</label>
+                <input
+                  className="form-input"
+                  placeholder="e.g. Lumen"
+                  value={form.name}
+                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-xs mb-1.5" style={{ color: "#555" }}>WEBSITE / GITHUB URL</label>
+                <input
+                  className="form-input"
+                  placeholder="https://..."
+                  value={form.url}
+                  onChange={e => setForm(f => ({ ...f, url: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-xs mb-1.5" style={{ color: "#555" }}>ONE-LINER DESCRIPTION *</label>
+                <input
+                  className="form-input"
+                  placeholder="What does it do and who is it for?"
+                  value={form.oneliner}
+                  onChange={e => setForm(f => ({ ...f, oneliner: e.target.value }))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs mb-1.5" style={{ color: "#555" }}>CATEGORY</label>
+                  <select
+                    className="form-select"
+                    value={form.category}
+                    onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                  >
+                    <option value="">Select...</option>
+                    <option>Dev Tool</option>
+                    <option>AI Infra</option>
+                    <option>Consumer</option>
+                    <option>Hardware</option>
+                    <option>Protocol</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-mono text-xs mb-1.5" style={{ color: "#555" }}>STAGE</label>
+                  <select
+                    className="form-select"
+                    value={form.stage}
+                    onChange={e => setForm(f => ({ ...f, stage: e.target.value }))}
+                  >
+                    <option value="">Select...</option>
+                    <option>Pre-launch</option>
+                    <option>Just launched</option>
+                    <option>Growing</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="btn-primary font-mono text-sm px-6 py-2.5 rounded w-full"
+                >Submit for Review →</button>
+              </div>
+              <p className="font-mono text-xs text-center" style={{ color: "#444" }}>
+                Free submissions reviewed within 24 hours
+              </p>
+            </form>
+
+            {/* Perks */}
+            <div className="mt-6 p-4 rounded-lg" style={{ background: "#0a0a0a", border: "1px solid #1e1e1e" }}>
+              <p className="font-mono text-xs font-bold mb-3" style={{ color: "#F5A623" }}>EARLY SUBMITTER PERKS</p>
+              {[
+                ["Exposure to 50k+ early adopters", "Curated audience of builders, investors, and tastemakers."],
+                ["Tester matchmaking", "We connect you with beta testers from our verified network."],
+                ["Prediction report", "Receive your full Signal Score breakdown and a 6-month forecast."],
+                ["Investor lens", "12k+ investors subscribe to our weekly digest of top signals."],
+              ].map(([title, sub]) => (
+                <div key={title} className="flex items-start gap-2 mb-2">
+                  <span style={{ color: "#F5A623" }}>◆</span>
+                  <div>
+                    <div className="text-sm font-semibold">{title}</div>
+                    <div className="text-xs" style={{ color: "#666" }}>{sub}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Pricing */}
+          <div className="md:col-span-2 space-y-3">
+            <p className="font-mono text-xs font-bold mb-3" style={{ color: "#555" }}>LISTING TIERS</p>
+
+            {[
+              {
+                name: "Free", price: "$0", period: "always",
+                featured: false,
+                features: ["Basic listing", "Algorithm scoring", "Community exposure", "One-time submission"],
+              },
+              {
+                name: "Pro", price: "$49", period: "/mo",
+                featured: true,
+                features: ["Featured placement", "Weekly score updates", "Analytics dashboard", "Tester matchmaking", "Investor newsletter inclusion", "Priority review (4h)"],
+              },
+              {
+                name: "Enterprise", price: "Custom", period: "",
+                featured: false,
+                features: ["Dedicated account manager", "White-glove onboarding", "Direct investor intros", "Co-marketing opportunities", "API access"],
+              },
+            ].map(tier => (
+              <div key={tier.name} className={`pricing-card ${tier.featured ? "featured" : ""}`}>
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <div className="font-display font-bold text-lg">{tier.name}</div>
+                    <div>
+                      <span className="font-mono font-bold text-xl" style={{ color: tier.featured ? "#F5A623" : "#fff" }}>{tier.price}</span>
+                      <span className="font-mono text-xs ml-1" style={{ color: "#555" }}>{tier.period}</span>
+                    </div>
+                  </div>
+                  {tier.featured && (
+                    <span className="font-mono text-xs px-2 py-0.5 rounded" style={{ background: "#F5A62320", color: "#F5A623", border: "1px solid #F5A62344" }}>POPULAR</span>
+                  )}
+                </div>
+                <ul className="space-y-1.5">
+                  {tier.features.map(f => (
+                    <li key={f} className="flex items-center gap-2 text-xs" style={{ color: "#888" }}>
+                      <span style={{ color: tier.featured ? "#F5A623" : "#555" }}>✓</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  className={`w-full mt-4 font-mono text-xs py-2 rounded ${tier.featured ? "btn-primary" : "btn-ghost"}`}
+                  onClick={() => alert(`Starting ${tier.name} plan...`)}
+                >
+                  {tier.name === "Enterprise" ? "Contact Sales" : `Get ${tier.name}`}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ SIGNALS VIEW ═══════════════════════════ */
+
+  function SignalsView() {
+    const sorted = [...DISCOVERIES].sort((a, b) => b.score - a.score);
+
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-display text-3xl font-bold mb-1">Signal Board</h1>
+          <p className="text-sm" style={{ color: "#555" }}>Real-time score rankings across all tracked discoveries. Updated every 4 hours.</p>
+        </div>
+
+        {/* Score algorithm preview */}
+        <div className="p-5 rounded-lg mb-6" style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}>
+          <p className="font-mono text-xs font-bold mb-4" style={{ color: "#F5A623" }}>ALGORITHM WEIGHT DISTRIBUTION</p>
+          <div className="space-y-2.5">
+            {SCORE_FACTORS.map(f => (
+              <div key={f.label} className="flex items-center gap-3">
+                <span className="text-xs w-36 flex-shrink-0" style={{ color: "#999" }}>{f.label}</span>
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "#1a1a1a" }}>
+                  <div
+                    className="score-bar-fill h-full rounded-full"
+                    style={{ "--w": `${f.weight * 3}%`, background: f.color }}
+                  />
+                </div>
+                <span className="font-mono text-xs font-bold w-8 text-right" style={{ color: f.color }}>{f.weight}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Rankings */}
+        <div className="space-y-2">
+          {sorted.map((item, i) => {
+            const sc = ScoreColor(item.score);
+            return (
+              <div
+                key={item.id}
+                className="discovery-card fade-up flex items-center gap-4 p-4 rounded-lg"
+                style={{ background: "#0f0f0f", "--card-delay": `${i * 0.05}s` }}
+              >
+                <span className="font-mono text-lg font-bold w-8 text-right flex-shrink-0" style={{ color: "#333" }}>#{i+1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                    <h3 className="font-display font-bold text-base">{item.name}</h3>
+                    <span className="text-xs font-mono px-1.5 py-0.5 rounded" style={{ color: CAT_COLORS[item.category], background: CAT_COLORS[item.category] + "15" }}>{item.category}</span>
+                    {item.hot && <span className="hot-badge text-xs font-mono" style={{ color: "#FF3B3B" }}>🔴 HOT</span>}
+                  </div>
+                  <p className="text-xs" style={{ color: "#666" }}>{item.hook}</p>
+                </div>
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <Sparkline data={item.sparkline} color={sc} width={44} height={16} />
+                  <div className="text-right">
+                    <div className="font-mono font-bold text-base" style={{ color: sc }}>{item.score}</div>
+                    <div className="font-mono text-xs" style={{ color: sc + "88" }}>SIG</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-center font-mono text-xs mt-6" style={{ color: "#333" }}>
+          Showing 8 of 2,847 tracked signals · <span style={{ color: "#F5A623" }}>Upgrade to Pro</span> to see the full board
+        </p>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ HEADER ═══════════════════════════ */
+
+  function Header({ view, setView }) {
+    const navItems = ["discover", "radar", "signals", "submit"];
+
+    return (
+      <header style={{ borderBottom: "1px solid #1a1a1a", background: "rgba(10,10,10,0.97)", backdropFilter: "blur(8px)" }}
+        className="sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {/* Top bar */}
+          <div className="flex items-center justify-between py-3 border-b" style={{ borderColor: "#141414" }}>
+            {/* Logo */}
+            <button onClick={() => setView("discover")} className="flex items-center gap-2.5 group">
+              <span className="font-display font-bold text-2xl tracking-tight">SIGNAL</span>
+              <span className="signal-dot" />
+            </button>
+
+            {/* Tagline */}
+            <p className="hide-mobile text-xs font-mono" style={{ color: "#555" }}>
+              The intelligence layer for what's next.
+            </p>
+
+            {/* Counter */}
+            <div className="counter font-mono text-xs flex items-center gap-2" style={{ color: "#555" }}>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" style={{ background: "#22c55e", boxShadow: "0 0 6px #22c55e" }} />
+              <span className="hide-mobile">2,847 signals tracked · </span>
+              <span style={{ color: "#F5A623" }}>14 new today</span>
+            </div>
+          </div>
+
+          {/* Nav */}
+          <nav className="flex items-center gap-1 py-2">
+            {navItems.map(n => (
+              <button
+                key={n}
+                onClick={() => setView(n)}
+                className={`nav-link font-mono text-xs uppercase tracking-widest px-3 py-1.5 ${view === n ? "active" : ""}`}
+                style={{ color: view === n ? "#F5A623" : "#666" }}
+              >{n}</button>
+            ))}
+            <div className="ml-auto flex items-center gap-2 hide-mobile">
+              <span className="font-mono text-xs" style={{ color: "#333" }}>
+                Press <span className="kbd">S</span> to save · <span className="kbd">ESC</span> to close
+              </span>
+            </div>
+          </nav>
+        </div>
+      </header>
+    );
+  }
+
+  /* ═══════════════════════════ DISCOVER VIEW ═══════════════════════════ */
+
+  function DiscoverView({ radar, onRadarAdd, onScoreClick }) {
+    const [loading, setLoading] = useState(true);
+    const [filters, setFilters] = useState({ category: "All", score: "All", stage: "All", domain: "All" });
+
+    useEffect(() => {
+      const t = setTimeout(() => setLoading(false), 1500);
+      return () => clearTimeout(t);
+    }, []);
+
+    const filtered = useMemo(() => {
+      return DISCOVERIES.filter(d => {
+        if (filters.category !== "All" && d.category !== filters.category) return false;
+        if (filters.stage !== "All" && d.stage !== filters.stage) return false;
+        if (filters.domain !== "All" && d.domain !== filters.domain) return false;
+        if (filters.score !== "All") {
+          if (filters.score === "90+" && d.score < 90) return false;
+          if (filters.score === "80–89" && (d.score < 80 || d.score > 89)) return false;
+          if (filters.score === "70–79" && (d.score < 70 || d.score > 79)) return false;
+          if (filters.score === "60–69" && (d.score < 60 || d.score > 69)) return false;
+        }
+        return true;
+      });
+    }, [filters]);
+
+    return (
+      <div>
+        <div className="mb-6">
+          <h1 className="font-display text-3xl font-bold mb-1">
+            Discover <span style={{ color: "#F5A623" }}>what's next.</span>
+          </h1>
+          <p className="text-sm" style={{ color: "#666" }}>
+            {filtered.length} signal{filtered.length !== 1 ? "s" : ""} found · Ranked by proprietary Signal Score
+          </p>
+        </div>
+
+        <FilterBar filters={filters} setFilters={setFilters} />
+
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-20">
+            <p className="font-mono text-sm" style={{ color: "#444" }}>NO SIGNALS MATCH YOUR FILTERS</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filtered.map((item, i) => (
+              <DiscoveryCard
+                key={item.id}
+                item={item}
+                index={i}
+                onScoreClick={onScoreClick}
+                onRadarAdd={onRadarAdd}
+                inRadar={radar.some(r => r.id === item.id)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════ ROOT APP ═══════════════════════════ */
+
+  function App() {
+    const [view, setView] = useState("discover");
+    const [radar, setRadar] = useState([DISCOVERIES[0], DISCOVERIES[1]]);
+    const [scoreModal, setScoreModal] = useState(null);
+
+    const addToRadar = useCallback((item) => {
+      setRadar(r => r.find(x => x.id === item.id) ? r : [...r, item]);
+    }, []);
+
+    const removeFromRadar = useCallback((id) => {
+      setRadar(r => r.filter(x => x.id !== id));
+    }, []);
+
+    // Keyboard shortcut [S] focuses first non-radar item
+    useEffect(() => {
+      const handler = (e) => {
+        if (e.key.toLowerCase() === "s" && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+          const untracked = DISCOVERIES.find(d => !radar.some(r => r.id === d.id));
+          if (untracked) {
+            addToRadar(untracked);
+            // small toast
+            const t = document.createElement("div");
+            t.textContent = `✓ ${untracked.name} added to Radar`;
+            t.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;border:1px solid #F5A62344;color:#F5A623;font-family:'Space Mono',monospace;font-size:12px;padding:10px 20px;border-radius:4px;z-index:9999;animation:fade-up 0.3s ease";
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 2200);
+          }
+        }
+      };
+      window.addEventListener("keydown", handler);
+      return () => window.removeEventListener("keydown", handler);
+    }, [radar, addToRadar]);
+
+    return (
+      <div className="min-h-screen" style={{ background: "#0a0a0a" }}>
+        <Header view={view} setView={setView} />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+          {view === "discover" && (
+            <DiscoverView
+              radar={radar}
+              onRadarAdd={addToRadar}
+              onScoreClick={setScoreModal}
+            />
+          )}
+          {view === "radar" && (
+            <RadarView radar={radar} onRemove={removeFromRadar} />
+          )}
+          {view === "signals" && <SignalsView />}
+          {view === "submit"  && <SubmitView />}
+        </main>
+
+        {/* Footer */}
+        <footer className="border-t mt-16 py-6" style={{ borderColor: "#141414" }}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold text-sm">SIGNAL</span>
+              <span className="signal-dot" />
+              <span className="font-mono text-xs" style={{ color: "#444" }}>© 2026</span>
+            </div>
+            <p className="font-mono text-xs" style={{ color: "#333" }}>
+              2,847 signals tracked · Updated every 4h · v2.4 algorithm
+            </p>
+            <div className="flex gap-4">
+              {["API", "About", "Privacy", "Contact"].map(l => (
+                <span key={l} className="font-mono text-xs cursor-pointer" style={{ color: "#444" }}
+                  onClick={() => alert(`${l} page coming soon.`)}
+                >{l}</span>
+              ))}
+            </div>
+          </div>
+        </footer>
+
+        {/* Score Modal */}
+        {scoreModal && (
+          <ScoreModal item={scoreModal} onClose={() => setScoreModal(null)} />
+        )}
+      </div>
+    );
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById("root"));
+  root.render(<App />);
+  </script>
+</body>
+</html>
